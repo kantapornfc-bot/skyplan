@@ -1,0 +1,15 @@
+// รวมทุกอย่างเป็นไฟล์เดียว: ../index.html
+import { build } from 'esbuild';
+import { readFileSync, writeFileSync } from 'node:fs';
+const here = new URL('.', import.meta.url);
+const read = p => readFileSync(new URL(p, here));
+const out = await build({ entryPoints: [new URL('main.js', here).pathname], bundle: true, minify: true, format: 'iife', target: 'es2019', write: false, legalComments: 'none' });
+const js = out.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+const range = { thai: 'U+0E00-0E7F,U+200B-200D,U+25CC', latin: 'U+0000-00FF,U+2000-206F,U+2212,U+2215' };
+const fonts = [400, 700].flatMap(w => Object.keys(range).map(s =>
+  `@font-face{font-family:Sarabun;font-weight:${w};src:url(data:font/woff2;base64,${read(`../../../fonts/sarabun-${s}-${w}-normal.woff2`).toString('base64')}) format("woff2");unicode-range:${range[s]}}`)).join('');
+const html = read('page.html').toString()
+  .replace('/*FONTS*/', () => fonts).replace('/*CSS*/', () => read('style.css').toString())
+  .replace('/*JS*/', () => '/* three.js (c) three.js authors, MIT License */' + js);
+writeFileSync(new URL('../index.html', here), html);
+console.log('index.html', Math.round(html.length / 1024), 'KB');
