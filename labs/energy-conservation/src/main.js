@@ -4,13 +4,13 @@ import { NAME, VARS, varsOf, modeKey, resultOf, story, equation, predictOf, make
 
 const $ = s => document.querySelector(s), f2 = x => (Math.abs(x) < 0.005 ? 0 : x).toFixed(2);
 const p = { start: 'g', end: 'e', fric: true, full: true, m: .5, h: 1, v0: 3, x0: .15, k: 200, mu: .25, d: .4 };
-const S = { tab: 0, teacher: false, speed: .25, playing: false, sim: null, pred: {}, runs: [], last: {}, prob: {}, quiz: {}, msg: '' };
+const S = { tab: 0, teacher: __TEACHER__, speed: .25, playing: false, sim: null, pred: {}, runs: [], last: {}, prob: {}, quiz: {}, msg: '' };
 let view3d = null;
 function init3d() { try { view3d = createScene($('#cv')); } catch (e) { S.msg = 'เครื่องนี้แสดงภาพ 3 มิติไม่ได้ แต่แท่งพลังงานและตารางยังใช้ได้'; } }
 
 const TABS = ['เลือก', 'ทำนาย', 'ทดลอง', 'คำนวณ', 'สรุป'];
 $('#tabs').innerHTML = TABS.map((t, i) => `<button role="tab" data-t="${i}">${i + 1} ${t}</button>`).join('');
-const key = () => modeKey(p), canRun = () => S.teacher || S.pred[key()] != null;
+const key = () => modeKey(p), canRun = () => (__TEACHER__ && S.teacher) || S.pred[key()] != null;
 const fmt = (id, v) => v.toFixed(VARS[id].f) + (VARS[id].u ? ' ' + VARS[id].u : '');
 
 // ---------- โต๊ะทดลอง ----------
@@ -86,7 +86,7 @@ function pagePredict() {
   return `<h2>ทำนายก่อนทดลอง</h2><p>${story(p)}</p><p><b>${q.q}</b></p>
   <div class="opts">${q.o.map((o, i) => btn(`data-pred="${i}"`, o, a === i)).join('')}</div>
   ${a != null ? `<p>บันทึกคำทำนายแล้ว ยังไม่เฉลย ไปทดลองเพื่อหาคำตอบเอง</p>${next(2, 'ไปทดลอง')}` : ''}
-  ${S.teacher ? `<div class="ok"><b>เฉลย (โหมดครู): ${q.o[q.a]}</b> ${q.why}</div>` : ''}`;
+  ${__TEACHER__ && S.teacher ? `<div class="ok"><b>เฉลย (โหมดครู): ${q.o[q.a]}</b> ${q.why}</div>` : ''}`;
 }
 // ควบคุมตัวแปรถูกต้อง: มีผล 2 ครั้งที่ต่างกันเฉพาะตัวแปรที่ถาม
 function tested(runs, vary) {
@@ -116,7 +116,7 @@ function pageCalc() {
   <ul>${varsOf(s.p).map(id => `<li>${VARS[id].n} = ${fmt(id, s.p[id])}</li>`).join('')}</ul><p><b>จงหา${r.n}</b></p>
   <div class="row"><input id="ans" inputmode="decimal" autocomplete="off" aria-label="คำตอบ" value="${s.input || ''}"> ${r.u} <button class="primary" id="chk">ตรวจคำตอบ</button></div>
   ${s.res ? s.res : ''}
-  ${s.show || S.teacher ? `<h3>วิธีทำ</h3><div class="eq">${equation(p)}</div>${solution(s).map(x => `<p>${x}</p>`).join('')}` : s.tries > 1 ? '<div class="row"><button id="sol">ดูวิธีทำ</button></div>' : ''}
+  ${s.show || (__TEACHER__ && S.teacher) ? `<h3>วิธีทำ</h3><div class="eq">${equation(p)}</div>${solution(s).map(x => `<p>${x}</p>`).join('')}` : s.tries > 1 ? '<div class="row"><button id="sol">ดูวิธีทำ</button></div>' : ''}
   <div class="row"><button id="use">ใช้ค่านี้บนโต๊ะทดลอง</button><button id="new">โจทย์ใหม่</button></div>`;
 }
 function pageSum() {
@@ -124,7 +124,7 @@ function pageSum() {
   <div class="eq">พลังงานกลเริ่มต้น − µmgd = พลังงานกลสุดท้าย</div>
   <h3>เข้าใจผิดบ่อย</h3><ul><li>“ของหนักไถลลงมาเร็วกว่า” เมื่อปล่อยจากความสูงเท่ากัน อัตราเร็วเท่ากัน</li><li>“แรงเสียดทานทำให้พลังงานหายไป” พลังงานแค่กลายเป็นความร้อน</li></ul>
   <h2 style="margin-top:24px">เช็กความเข้าใจ</h2>
-  ${QUIZ.map((q, i) => { const a = S.quiz[i]; return `<h3>${i + 1}. ${q.q}</h3><div class="opts">${q.o.map((o, j) => btn(`data-q="${i}" data-a="${j}"`, o, a === j)).join('')}</div>${a != null ? feedback(a === q.a, q.w[a] + (a === q.a ? '' : ' ลองเลือกใหม่')) : S.teacher ? `<div class="ok"><b>เฉลย: ${q.o[q.a]}</b> ${q.w[q.a]}</div>` : ''}`; }).join('')}
+  ${QUIZ.map((q, i) => { const a = S.quiz[i]; return `<h3>${i + 1}. ${q.q}</h3><div class="opts">${q.o.map((o, j) => btn(`data-q="${i}" data-a="${j}"`, o, a === j)).join('')}</div>${a != null ? feedback(a === q.a, q.w[a] + (a === q.a ? '' : ' ลองเลือกใหม่')) : __TEACHER__ && S.teacher ? `<div class="ok"><b>เฉลย: ${q.o[q.a]}</b> ${q.w[q.a]}</div>` : ''}`; }).join('')}
   <div class="row"><button id="copy">คัดลอกสรุปผลส่งครู</button><span id="copied" role="status"></span></div><div id="copybox"></div>
   <p class="note">ผลงานไม่ได้ส่งถึงครูอัตโนมัติ และจะหายเมื่อปิดหน้านี้</p>
   <h3>เงื่อนไขของแบบจำลอง</h3><ul class="note"><li>คิดกล่องเป็นจุดมวล วัดความสูงจากพื้นราบ</li><li>ไม่คิดแรงต้านอากาศและมวลของสปริง</li><li>รางโค้งลื่น มีแรงเสียดทานเฉพาะพื้นฝืด</li><li>สปริงเป็นไปตามกฎของฮุก ไม่สูญเสียพลังงานตอนชน</li></ul>`;
@@ -156,7 +156,7 @@ document.addEventListener('click', async ev => {
   else if (d.end) { const start = p.start === d.end ? (d.end === 'g' ? 'k' : 'g') : p.start; setMode({ end: d.end, start, full: false, ...(p.full ? { fric: false } : {}) }); }
   else if (b.id === 'full') setMode(p.full ? { full: false, start: 'g', end: 'k', fric: false } : { full: true, start: 'g', end: 'e', fric: true });
   else if (d.pred) { S.pred[key()] = +d.pred; panel(); hud(); }
-  else if (b.id === 'teacher') { S.teacher = !S.teacher; b.setAttribute('aria-pressed', S.teacher); panel(); hud(); }
+  else if (__TEACHER__ && b.id === 'teacher') { S.teacher = !S.teacher; b.setAttribute('aria-pressed', S.teacher); panel(); hud(); }
   else if (b.id === 'go') { if (S.playing) S.playing = false; else { if (S.sim.done) resetSim(); S.playing = true; S.msg = ''; } hud(); }
   else if (b.id === 'reset') resetSim();
   else if (d.s) { S.speed = +d.s; hud(); }
