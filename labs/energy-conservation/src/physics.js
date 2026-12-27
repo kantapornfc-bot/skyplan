@@ -11,17 +11,26 @@ const DT = 1 / 2000;
 export const height = x => (x < 0 ? C * x * x : 0);
 export const slope = x => (x < 0 ? 2 * C * x : 0);
 
+const rad = d => d * Math.PI / 180;
+export const isPend = p => p.app === 'pend';
+export const pendH = (L, a) => L * (1 - Math.cos(a)); // ความสูงจากจุดต่ำสุด
+
 export function initial(p) {
+  if (isPend(p)) return p.start === 'g' ? { x: -rad(p.th), v: 0 } : { x: 0, v: p.u0 };
   if (p.start === 'g') return { x: -Math.sqrt(p.h / C), v: 0 };
   if (p.start === 'e') return { x: SPRING + p.x0, v: 0 };
   return p.end === 'e' ? { x: GATE_L, v: p.v0 } : { x: GATE_R, v: -p.v0 };
 }
-export const startEnergy = p =>
+export const startEnergy = p => isPend(p) ? (p.start === 'g' ? p.m * G * pendH(p.L, rad(p.th)) : 0.5 * p.m * p.u0 ** 2) :
   p.start === 'g' ? p.m * G * p.h : p.start === 'e' ? 0.5 * p.k * p.x0 ** 2 : 0.5 * p.m * p.v0 ** 2;
 export const loss = p => (p.fric ? p.mu * p.m * G * p.d : 0); // ต่อการผ่าน 1 รอบ
 
 // คำตอบจากสมการพลังงาน ใช้ตรวจคำตอบและทดสอบแบบจำลอง
 export function theory(p) {
+  if (isPend(p)) {
+    if (p.start === 'g') return { value: Math.sqrt(2 * G * pendH(p.L, rad(p.th))) };
+    const h = p.u0 ** 2 / (2 * G); return h > p.L ? { tooHigh: true, value: h } : { value: h }; // เกิน 90° เชือกอาจหย่อน
+  }
   const E = startEnergy(p), L = loss(p), rem = E - (p.full ? 2 : 1) * L;
   if (rem <= 1e-9) return { stops: true };
   if (p.full) return { value: rem / (p.m * G) };
@@ -92,3 +101,29 @@ export class Sim {
   }
   advance(sec) { let n = Math.round(sec / DT); while (n-- > 0 && !this.done) this.step(); }
 }
+
+// ลูกตุ้ม: x = มุมจากแนวดิ่ง (เรเดียน), v = อัตราเร็วตามแนวโค้ง  แกว่งต่อไปเรื่อยๆ หลังบันทึกผลแล้ว
+export class Pendulum {
+  constructor(p) {
+    this.p = { ...p }; Object.assign(this, initial(p));
+    this.t = 0; this.E0 = startEnergy(p); this.done = false; this.outcome = null; this.points = [];
+    this.mark(p.start === 'g' ? 'ปล่อย' : 'ผลักที่จุดต่ำสุด');
+  }
+  energies() {
+    const { p } = this, ek = 0.5 * p.m * this.v ** 2, epg = p.m * G * pendH(p.L, this.x);
+    return { ek, epg, eps: 0, heat: 0, total: ek + epg };
+  }
+  mark(name) { if (this.points.length < 4) this.points.push({ name, v: Math.abs(this.v), ...this.energies() }); }
+  step(dt = DT) {
+    const { p, x: x0, v: v0 } = this, a = x => -G * Math.sin(x);
+    const k1x = v0 / p.L, k1v = a(x0), k2x = (v0 + k1v * dt / 2) / p.L, k2v = a(x0 + k1x * dt / 2);
+    const k3x = (v0 + k2v * dt / 2) / p.L, k3v = a(x0 + k2x * dt / 2), k4x = (v0 + k3v * dt) / p.L, k4v = a(x0 + k3x * dt);
+    this.x = x0 + dt * (k1x + 2 * k2x + 2 * k3x + k4x) / 6; this.v = v0 + dt * (k1v + 2 * k2v + 2 * k3v + k4v) / 6; this.t += dt;
+    const end = (kind, value) => { if (!this.outcome && p.end === kind) { this.outcome = 'end'; this.value = value; } };
+    if (x0 !== 0 && x0 * this.x <= 0) { this.mark('จุดต่ำสุด'); end('k', Math.abs(this.v)); }
+    if (v0 !== 0 && v0 * this.v <= 0) { this.mark('สูงสุดอีกฝั่ง'); end('g', pendH(p.L, this.x)); }
+    if (this.t > 60) this.done = true;
+  }
+  advance(sec) { let n = Math.round(sec / DT); while (n-- > 0 && !this.done) this.step(); }
+}
+export const makeSim = p => (isPend(p) ? new Pendulum(p) : new Sim(p));

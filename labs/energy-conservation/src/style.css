@@ -26,7 +26,7 @@ main{display:grid;gap:12px;padding:0 12px 24px}
 .bar .col i{position:absolute;left:12%;right:12%;bottom:0;border:1.5px solid var(--ink);border-bottom:0;height:0}
 .bar .n{font-size:.85rem;padding-top:2px;white-space:nowrap;height:2.7em}.bar.dim{opacity:.4}
 #panel{background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:16px;min-width:0}
-.grp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.grp button{line-height:1.35;padding:8px 4px}
+.grp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.grp.two{grid-template-columns:1fr 1fr}.grp button{line-height:1.35;padding:8px 4px}
 .check{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;cursor:pointer}.check input{width:24px;height:24px}
 .eq{font-size:1.2rem;font-weight:700;border-block:1.5px solid var(--line);padding:8px 0;margin:12px 0;text-align:center}
 .note{color:var(--mut)}.opts{display:grid;gap:8px;margin:8px 0}.opts button{text-align:left;font-weight:400}

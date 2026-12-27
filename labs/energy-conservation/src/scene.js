@@ -1,6 +1,6 @@
-import { WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, LineSegments, Line, EdgesGeometry, BoxGeometry, CylinderGeometry, ExtrudeGeometry, TubeGeometry, BufferGeometry, Shape, Curve, Vector3, MeshLambertMaterial, LineBasicMaterial, LineDashedMaterial, HemisphereLight, DirectionalLight, PCFShadowMap, CanvasTexture, Sprite, SpriteMaterial, SRGBColorSpace } from 'three';
+import { WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, LineSegments, Line, EdgesGeometry, BoxGeometry, CylinderGeometry, SphereGeometry, ExtrudeGeometry, TubeGeometry, BufferGeometry, Shape, Curve, Vector3, MeshLambertMaterial, LineBasicMaterial, LineDashedMaterial, HemisphereLight, DirectionalLight, PCFShadowMap, CanvasTexture, Sprite, SpriteMaterial, SRGBColorSpace } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { C, RAMP_L, height, slope, PATCH, SPRING, GATE_L, GATE_R, initial } from './physics.js';
+import { C, RAMP_L, height, slope, PATCH, SPRING, GATE_L, GATE_R, initial, isPend, pendH } from './physics.js';
 
 const HALF = 0.1, D = 0.4, BASE = 0.06, WALL = SPRING + HALF + 0.7;
 const mat = c => new MeshLambertMaterial({ color: c });
@@ -32,7 +32,7 @@ export function createScene(canvas) {
   for (let i = 40; i >= 0; i--) { const x = -RAMP_L * i / 40; sh.lineTo(x, C * x * x); }
   const rg = new ExtrudeGeometry(sh, { depth: D, bevelEnabled: false }); rg.translate(0, 0, -D / 2);
   solid(rg, 0x8fb8d6, ramp);
-  box(WALL, BASE, D, 0x8fb8d6, WALL / 2, -BASE / 2, 0);
+  const track = box(WALL, BASE, D, 0x8fb8d6, WALL / 2, -BASE / 2, 0);
   // ไม้บรรทัด
   const label = (txt, x, y, z, parent, s = 0.16) => {
     const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d');
@@ -68,10 +68,26 @@ export function createScene(canvas) {
   const lamp = solid(new CylinderGeometry(0.018, 0.018, 0.02, 16), 0xe0483e, gate, false); lamp.position.set(0, 0.395, 0.15);
 
   const block = box(0.2, 0.18, 0.2, 0xe06a5e, 0, 0, 0);
+  // ลูกตุ้ม: เสาอยู่ด้านหลัง จุดหมุนสูง PIV
+  const PIV = 1.45, PX = 0.45, pend = new Group(); scene.add(pend); pend.position.x = PX;
+  box(0.7, 0.05, 0.4, 0x5d6b77, 0, -BASE + 0.025, -0.3, pend);
+  box(0.06, PIV + BASE + 0.05, 0.06, 0xa9b4be, 0, (PIV - BASE + 0.05) / 2, -0.3, pend);
+  box(0.05, 0.05, 0.36, 0xa9b4be, 0, PIV, -0.13, pend);
+  const lineMat = new LineBasicMaterial({ color: 0x33404d }), P = (a, r, z = -0.06) => new Vector3(r * Math.sin(a), PIV - r * Math.cos(a), z);
+  const seg = (pts, m = lineMat) => { const l = new Line(new BufferGeometry().setFromPoints(pts), m); pend.add(l); return l; };
+  seg([...Array(61)].map((_, i) => P((i - 30) * Math.PI / 60, 0.34)));
+  for (let d = -90; d <= 90; d += 10) seg([P(d * Math.PI / 180, d % 30 ? 0.31 : 0.28), P(d * Math.PI / 180, 0.34)]);
+  for (const d of [-90, -60, -30, 30, 60, 90]) { const q = P(d * Math.PI / 180, 0.45); label(Math.abs(d) + '°', q.x, q.y, q.z, pend, 0.13); }
+  const dash = c => new LineDashedMaterial({ color: c, dashSize: 0.06, gapSize: 0.04 });
+  const lowLine = seg([new Vector3(-1.25, 0, 0), new Vector3(1.25, 0, 0)], dash(0x56636f)), hiLine = seg([new Vector3(-1.25, 0, 0), new Vector3(1.25, 0, 0)], dash(0xc0392b));
+  lowLine.computeLineDistances(); hiLine.computeLineDistances();
+  const cord = solid(new CylinderGeometry(0.006, 0.006, 1, 8), 0x33404d, pend, false), ball = solid(new SphereGeometry(0.075, 32, 20), 0xe06a5e, pend, false);
+  let cordL = 1;
+
   let cfg = {}, camKey = 'iso', aspect = 1;
 
   const frame = () => { // จัดกล้องให้เห็นอุปกรณ์ครบ
-    const x0 = cfg.ramp ? -1.95 : -0.35, x1 = cfg.spring ? 2.55 : 2.0, y1 = cfg.ramp ? 1.8 : 0.8, cy = cfg.ramp ? 0.6 : 0.15;
+    const x0 = cfg.pend ? -0.95 : cfg.ramp ? -1.95 : -0.35, x1 = cfg.pend ? 1.85 : cfg.spring ? 2.55 : 2.0, y1 = cfg.pend ? 1.75 : cfg.ramp ? 1.8 : 0.8, cy = cfg.pend ? 0.7 : cfg.ramp ? 0.6 : 0.15;
     const t = Math.tan(cam.fov * Math.PI / 360), w = (x1 - x0) / 2 + 0.1, h = (y1 + 0.35) / 2 + 0.12;
     const dist = Math.max(h / t, w / (t * aspect)) + (camKey === "iso" ? 0.95 : 0.6);
     const dir = { front: [0, 0.06, 1], iso: [0.2, 0.36, 1], top: [0, 1, 0.35] }[camKey];
@@ -79,16 +95,24 @@ export function createScene(canvas) {
     cam.position.set(...dir).normalize().multiplyScalar(dist).add(ctl.target); ctl.update(); dirty = true;
   };
   const place = x => {
+    if (cfg.pend) {
+      ball.position.copy(P(x, cordL, 0)); cord.position.copy(P(x, cordL / 2, 0)); cord.scale.y = cordL; cord.rotation.z = x; dirty = true; return;
+    }
     const s = slope(x), a = Math.atan(s), n = 0.092;
     block.position.set(x - Math.sin(a) * n, height(x) + Math.cos(a) * n, 0); block.rotation.z = a;
     const front = Math.max(SPRING, x) + HALF; coil.scale.x = WALL - front - 0.02; plate.position.x = front + 0.01; dirty = true;
   };
   return {
     configure(p) {
-      const n = { ramp: p.full || p.start === 'g' || p.end === 'g', spring: p.start === 'e' || p.end === 'e' };
-      const changed = n.ramp !== cfg.ramp || n.spring !== cfg.spring; cfg = n;
+      const pd = isPend(p), n = { pend: pd, ramp: !pd && (p.full || p.start === 'g' || p.end === 'g'), spring: !pd && (p.start === 'e' || p.end === 'e') };
+      const changed = n.pend !== cfg.pend || n.ramp !== cfg.ramp || n.spring !== cfg.spring; cfg = n;
+      pend.visible = pd; track.visible = block.visible = patch.visible = !pd;
+      if (pd) {
+        cordL = p.L; ball.scale.setScalar(0.8 + 0.4 * p.m); lowLine.position.y = PIV - p.L; hiLine.visible = p.start === 'g';
+        hiLine.position.y = PIV - p.L + pendH(p.L, p.th * Math.PI / 180);
+      }
       ramp.visible = n.ramp; spr.visible = n.spring; setPatch(p.fric ? p.d : 0);
-      gate.visible = !p.full && p.end === 'k'; gate.position.x = p.start === 'g' ? GATE_R : GATE_L;
+      gate.visible = !pd && !p.full && p.end === 'k'; gate.position.x = p.start === 'g' ? GATE_R : GATE_L;
       ref.visible = p.start === 'g'; ref.position.y = p.h;
       const s = 0.8 + 0.25 * p.m; block.scale.set(1, s, 1); place(initial(p).x);
       if (changed) frame();
@@ -96,7 +120,7 @@ export function createScene(canvas) {
     place, view(k) { camKey = k; frame(); },
     resize(w, h) { r.setSize(w, h, false); aspect = cam.aspect = w / h; cam.updateProjectionMatrix(); frame(); },
     render() { if (!dirty) return false; dirty = false; r.render(scene, cam); return true; },
-    tagPos(w, h) { const v = block.position.clone(); v.y += 0.2; v.project(cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; },
+    tagPos(w, h) { const v = cfg.pend ? ball.getWorldPosition(new Vector3()) : block.position.clone(); v.y += cfg.pend ? -0.1 : 0.2; v.project(cam); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h + (cfg.pend ? 40 : 0)]; },
     refresh() { dirty = true; },
   };
 }

@@ -1,9 +1,9 @@
-import { Sim, theory, H_LIMIT } from './physics.js';
+import { makeSim, theory, H_LIMIT, isPend, pendH } from './physics.js';
 import { createScene } from './scene.js';
 import { NAME, VARS, varsOf, modeKey, resultOf, story, equation, predictOf, makeProblem, solution, QUIZ } from './content.js';
 
 const $ = s => document.querySelector(s), f2 = x => (Math.abs(x) < 0.005 ? 0 : x).toFixed(2);
-const p = { start: 'g', end: 'e', fric: true, full: true, m: .5, h: 1, v0: 3, x0: .15, k: 200, mu: .25, d: .4 };
+const p = { app: 'track', L: 1, th: 60, u0: 2, start: 'g', end: 'e', fric: true, full: true, m: .5, h: 1, v0: 3, x0: .15, k: 200, mu: .25, d: .4 };
 const S = { tab: 0, teacher: __TEACHER__, speed: .25, playing: false, sim: null, pred: {}, runs: [], last: {}, prob: {}, quiz: {}, msg: '' };
 let view3d = null;
 function init3d() { try { view3d = createScene($('#cv')); } catch (e) { S.msg = 'เครื่องนี้แสดงภาพ 3 มิติไม่ได้ แต่แท่งพลังงานและตารางยังใช้ได้'; } }
@@ -15,13 +15,13 @@ const fmt = (id, v) => v.toFixed(VARS[id].f) + (VARS[id].u ? ' ' + VARS[id].u : 
 
 // ---------- โต๊ะทดลอง ----------
 function resetSim(msg = '') {
-  S.sim = new Sim(p); S.playing = false;
-  if (theory(p).tooHigh) msg = `พลังงานมากเกินไป กล่องจะขึ้นสูงเกิน ${H_LIMIT} m และหลุดราง ลดระยะกดหรือค่า k หรือเพิ่มมวล`;
+  S.sim = makeSim(p); S.rec = 0; S.playing = false;
+  if (theory(p).tooHigh) msg = isPend(p) ? 'พลังงานมากเกินไป ลูกตุ้มจะแกว่งเกิน 90° ลดอัตราเร็วหรือเพิ่มความยาวเชือก' : `พลังงานมากเกินไป กล่องจะขึ้นสูงเกิน ${H_LIMIT} m และหลุดราง ลดระยะกดหรือค่า k หรือเพิ่มมวล`;
   if (view3d) { view3d.configure(p); S.msg = msg; } else S.msg = msg || S.msg;
   drawBars(); hud();
 }
 const BARS = [['ek', 'จลน์', 'k'], ['epg', 'ศักย์<br>โน้มถ่วง', 'g'], ['eps', 'ศักย์<br>ยืดหยุ่น', 'e'], ['heat', 'ความร้อน', 'q'], ['total', 'รวม', '']];
-const needBar = id => ({ ek: true, epg: p.full || p.start === 'g' || p.end === 'g', eps: p.full || p.start === 'e' || p.end === 'e', heat: p.fric, total: true })[id];
+const needBar = id => ({ ek: true, epg: isPend(p) || p.full || p.start === 'g' || p.end === 'g', eps: !isPend(p) && (p.full || p.start === 'e' || p.end === 'e'), heat: p.fric, total: true })[id];
 const dimEk = () => !p.full && p.start !== 'k' && p.end !== 'k';
 function drawBars() {
   const list = BARS.filter(b => needBar(b[0])), sig = list.map(b => b[0]).join() + dimEk(), el = $('#bars');
@@ -42,7 +42,7 @@ function hud() {
   document.querySelectorAll('#speed button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === S.speed));
 }
 function finish() {
-  S.playing = false; const s = S.sim, r = resultOf(p), k = key();
+  S.playing = !S.sim.done; S.rec = S.sim.points.length; const s = S.sim, r = resultOf(p), k = key();
   const run = { key: k, p: { ...p }, stop: s.outcome === 'stop', value: s.value };
   S.runs.push(run); S.last[k] = { points: s.points };
   S.msg = run.stop ? 'กล่องหยุดในพื้นฝืด พลังงานกลกลายเป็นความร้อนหมด' : `${r.n} = ${f2(s.value)} ${r.u}`;
@@ -53,7 +53,7 @@ function loop(t) {
   const dt = Math.min(.05, (t - prev) / 1000 || 0); prev = t;
   if (S.playing) {
     S.acc = (S.acc || 0) + dt * S.speed; const n = Math.floor(S.acc * 2000) / 2000; S.acc -= n; S.sim.advance(n);
-    if (view3d) view3d.place(S.sim.x); drawBars(); if (S.sim.done) finish();
+    if (view3d) view3d.place(S.sim.x); drawBars(); if (S.sim.outcome && !S.rec) finish(); else if (S.rec && S.rec !== S.sim.points.length) { S.rec = S.sim.points.length; if (S.tab === 2) panel(); } else if (S.sim.done) { S.playing = false; hud(); }
   }
   if (view3d && view3d.render()) {
     const el = $('#view'), tag = $('#vtag'), [x, y] = view3d.tagPos(el.clientWidth, el.clientHeight);
@@ -69,14 +69,16 @@ const btn = (attr, label, on, extra = '') => `<button ${attr} aria-pressed="${!!
 const next = (t, l) => `<div class="row"><button class="primary" data-go="${t}">${l}</button></div>`;
 
 function pageChoose() {
-  const g = (a, cur, other) => Object.keys(NAME).map(k => btn(`data-${a}="${k}"`, NAME[k].replace('พลังงาน', ''), !p.full && cur === k, !p.full && a === 'end' && other === k ? 'disabled' : '')).join('');
+  const g = (a, cur, other) => Object.keys(NAME).map(k => btn(`data-${a}="${k}"`, NAME[k].replace('พลังงาน', ''), !p.full && cur === k, (!p.full && a === 'end' && other === k) || (isPend(p) && k === 'e') ? 'disabled' : '')).join('');
   return `<h2>พลังงานเปลี่ยนรูปได้อย่างไร</h2>
   <p>รถไฟเหาะ หนังสติ๊ก และเบรกรถ ล้วนเปลี่ยนพลังงานจากรูปหนึ่งเป็นอีกรูปหนึ่ง เลือกคู่พลังงานที่อยากทดลอง อุปกรณ์บนโต๊ะจะเปลี่ยนตาม</p>
+  <h3>ชุดทดลอง</h3><div class="grp two">${btn('data-app="track"', 'รางโค้งและสปริง', !isPend(p))}${btn('data-app="pend"', 'ลูกตุ้ม', isPend(p))}</div>
   <h3>เริ่มจากพลังงาน</h3><div class="grp">${g('start', p.start, p.end)}</div>
   <h3>เปลี่ยนไปเป็นพลังงาน</h3><div class="grp">${g('end', p.end, p.start)}</div>
-  <label class="check"><input type="checkbox" id="fric" ${p.fric ? 'checked' : ''} ${p.full ? 'disabled' : ''}> มีงานเนื่องจากแรงเสียดทาน</label>
-  ${btn('id="full"', 'ครบทุกพลังงานในครั้งเดียว', p.full)}
+  ${isPend(p) ? '<p class="note" style="margin-top:10px">ลูกตุ้มไม่มีสปริง จึงไม่มีพลังงานศักย์ยืดหยุ่น และชุดนี้ไม่คิดแรงต้านอากาศ</p>' : `<label class="check"><input type="checkbox" id="fric" ${p.fric ? 'checked' : ''} ${p.full ? 'disabled' : ''}> มีงานเนื่องจากแรงเสียดทาน</label>
+  ${btn('id="full"', 'ครบทุกพลังงานในครั้งเดียว', p.full)}`}
   <div class="eq">${equation(p)}</div><p>${story(p)}</p>
+  ${isPend(p) && p.start === 'g' ? '<p>ความสูงจากจุดต่ำสุด h = L(1 − cos θ)</p>' : ''}
   ${dimEk() ? '<p class="note">สมการนี้เทียบเฉพาะจุดเริ่มกับจุดสุดท้าย ระหว่างทางกล่องยังมีพลังงานจลน์เสมอ จึงแสดงแท่งจลน์เป็นสีจาง</p>' : ''}
   ${next(1, 'ไปทำนายผล')}
   <h3>จุดประสงค์</h3><ul><li>อธิบายการเปลี่ยนรูปของพลังงานกล</li><li>อธิบายผลของงานเนื่องจากแรงเสียดทาน</li><li>คำนวณโดยใช้กฎการอนุรักษ์พลังงาน</li></ul>`;
@@ -94,7 +96,7 @@ function tested(runs, vary) {
   return ok.some((a, i) => ok.slice(i + 1).some(b => varsOf(p).every(v => (v === vary) === (a.p[v] !== b.p[v]))));
 }
 function pageLab() {
-  if (!canRun()) return `<h2>ทดลอง</h2><p>ทำนายผลก่อน ปุ่มปล่อยกล่องจึงจะใช้ได้</p>${next(1, 'ไปทำนายผล')}`;
+  if (!canRun()) return `<h2>ทดลอง</h2><p>ทำนายผลก่อน ปุ่มปล่อยจึงจะใช้ได้</p>${next(1, 'ไปทำนายผล')}`;
   const ids = varsOf(p), r = resultOf(p), k = key(), runs = S.runs.filter(x => x.key === k), q = predictOf(p), last = S.last[k];
   const bars = BARS.filter(b => needBar(b[0]));
   let cmp = '';
@@ -103,6 +105,7 @@ function pageLab() {
     cmp = `<h3>เทียบกับที่ทำนาย</h3><p>${q.q}</p>${a != null ? feedback(a === q.a, `คุณทำนายว่า “${q.o[a]}” ผลคือ “${q.o[q.a]}” ${q.why}`) : `<div class="ok"><b>${q.o[q.a]}</b> ${q.why}</div>`}`;
   } else if (q.vary) cmp = `<p class="note">ทดสอบคำทำนาย: ทดลองอย่างน้อย 2 ครั้ง โดยเปลี่ยนเฉพาะ${VARS[q.vary].n} แล้วดูว่า ${r.s} เปลี่ยนอย่างไร</p>`;
   return `<h2>ทดลอง</h2>${ids.map(id => { const v = VARS[id]; return `<label class="sl"><span>${v.n}</span><b data-o="${id}">${fmt(id, p[id])}</b><input type="range" data-v="${id}" min="${v.min}" max="${v.max}" step="${v.st}" value="${p[id]}"></label>`; }).join('')}
+  ${isPend(p) && p.start === 'g' ? `<p>ความสูงที่ปล่อย h = L(1 − cos θ) = <b id="ph">${f2(pendH(p.L, p.th * Math.PI / 180))} m</b></p>` : ''}
   ${cmp}
   <h3>ตารางบันทึกผล (ข้อมูลจำลอง)</h3>
   ${runs.length ? `<div class="tw"><table><tr><th>ครั้งที่</th><th>${r.s} (${r.u})</th>${ids.map(i => `<th>${VARS[i].n.split(' ').pop()}${VARS[i].u ? ` (${VARS[i].u})` : ''}</th>`).join('')}</tr>${runs.map((x, i) => `<tr><td>${i + 1}</td><td><b>${x.stop ? 'หยุดก่อน' : f2(x.value)}</b></td>${ids.map(id => `<td>${x.p[id].toFixed(VARS[id].f)}</td>`).join('')}</tr>`).join('')}</table></div><div class="row"><button id="clear">ล้างตาราง</button></div>` : '<p class="note">ยังไม่มีผล กดปล่อยเพื่อบันทึกครั้งแรก</p>'}
@@ -127,7 +130,7 @@ function pageSum() {
   ${QUIZ.map((q, i) => { const a = S.quiz[i]; return `<h3>${i + 1}. ${q.q}</h3><div class="opts">${q.o.map((o, j) => btn(`data-q="${i}" data-a="${j}"`, o, a === j)).join('')}</div>${a != null ? feedback(a === q.a, q.w[a] + (a === q.a ? '' : ' ลองเลือกใหม่')) : __TEACHER__ && S.teacher ? `<div class="ok"><b>เฉลย: ${q.o[q.a]}</b> ${q.w[q.a]}</div>` : ''}`; }).join('')}
   <div class="row"><button id="copy">คัดลอกสรุปผลส่งครู</button><span id="copied" role="status"></span></div><div id="copybox"></div>
   <p class="note">ผลงานไม่ได้ส่งถึงครูอัตโนมัติ และจะหายเมื่อปิดหน้านี้</p>
-  <h3>เงื่อนไขของแบบจำลอง</h3><ul class="note"><li>คิดกล่องเป็นจุดมวล วัดความสูงจากพื้นราบ</li><li>ไม่คิดแรงต้านอากาศและมวลของสปริง</li><li>รางโค้งลื่น มีแรงเสียดทานเฉพาะพื้นฝืด</li><li>สปริงเป็นไปตามกฎของฮุก ไม่สูญเสียพลังงานตอนชน</li></ul>`;
+  <h3>เงื่อนไขของแบบจำลอง</h3><ul class="note"><li>คิดกล่องเป็นจุดมวล วัดความสูงของกล่องจากพื้นราบ</li><li>ไม่คิดแรงต้านอากาศและมวลของสปริง</li><li>ลูกตุ้มเป็นจุดมวล เชือกเบาและไม่ยืด วัดความสูงจากจุดต่ำสุด</li><li>รางโค้งลื่น มีแรงเสียดทานเฉพาะพื้นฝืด</li><li>สปริงเป็นไปตามกฎของฮุก ไม่สูญเสียพลังงานตอนชน</li></ul>`;
 }
 function panel() {
   $('#panel').innerHTML = [pageChoose, pagePredict, pageLab, pageCalc, pageSum][S.tab]();
@@ -152,6 +155,7 @@ function summary() {
 document.addEventListener('click', async ev => {
   const b = ev.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.t) goTab(+d.t); else if (d.go) goTab(+d.go);
+  else if (d.app) { if (d.app !== p.app) setMode({ app: d.app, start: 'g', end: 'k', full: false, fric: false }); }
   else if (d.start) { const end = p.full || p.end === d.start ? { g: 'k', k: 'g', e: 'k' }[d.start] : p.end; setMode({ start: d.start, end, full: false, ...(p.full ? { fric: false } : {}) }); }
   else if (d.end) { const start = p.start === d.end ? (d.end === 'g' ? 'k' : 'g') : p.start; setMode({ end: d.end, start, full: false, ...(p.full ? { fric: false } : {}) }); }
   else if (b.id === 'full') setMode(p.full ? { full: false, start: 'g', end: 'k', fric: false } : { full: true, start: 'g', end: 'e', fric: true });
@@ -178,7 +182,7 @@ function check() {
 }
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ans') check(); });
 document.addEventListener('change', e => { if (e.target.id === 'fric') setMode({ fric: e.target.checked }); });
-document.addEventListener('input', e => { const id = e.target.dataset.v; if (!id) return; p[id] = +e.target.value; $(`[data-o="${id}"]`).textContent = fmt(id, p[id]); resetSim(); });
+document.addEventListener('input', e => { const id = e.target.dataset.v; if (!id) return; p[id] = +e.target.value; $(`[data-o="${id}"]`).textContent = fmt(id, p[id]); if ($('#ph')) $('#ph').textContent = f2(pendH(p.L, p.th * Math.PI / 180)) + ' m'; resetSim(); });
 
 const fit = () => { const el = $('#view'); if (view3d && el.clientWidth) view3d.resize(el.clientWidth, el.clientHeight); };
 resetSim(); panel();
