@@ -1,0 +1,6 @@
+{
+  "name": "chemical-reactions-lab",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs", "test": "node models.test.mjs" }
+}
