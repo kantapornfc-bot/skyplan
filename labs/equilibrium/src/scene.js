@@ -1,6 +1,6 @@
 import { WebGLRenderer, Scene, PerspectiveCamera, Group, Mesh, LineSegments, EdgesGeometry, BoxGeometry, CylinderGeometry, ConeGeometry, SphereGeometry, ExtrudeGeometry, TubeGeometry, TorusGeometry, Shape, Curve, Vector3, Vector2, Plane, Raycaster, MeshLambertMaterial, MeshBasicMaterial, LineBasicMaterial, HemisphereLight, DirectionalLight, PCFShadowMap, CanvasTexture, Sprite, SpriteMaterial, SRGBColorSpace, DoubleSide } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { solve, RAD, slotX, SLOTS, BEAM4, H5, LAD } from './physics.js';
+import { solve, hang1, RAD, slotX, SLOTS, BEAM4, H5, LAD } from './physics.js';
 
 const WOOD = 0xe9c48f, STEEL = 0xa9b4be, DARK = 0x5d6b77, RED = 0xe06a5e, BLUE = 0x8fb8d6, HOLD = 0xf6cf4b, INK = 0x33404d;
 export const COL = { b: '#1f66b0', r: '#c0392b', g: '#27804a', v: '#7a45b0', k: '#22303c' };
@@ -35,7 +35,7 @@ export function createScene(canvas) {
   })());
   const label = (parent, s, c = '#22303c') => { const sp = new Sprite(new SpriteMaterial({ depthTest: false })); sp.scale.set(s * 256 / 96, s, 1); sp.renderOrder = 5; parent.add(sp); sp.text = t => { sp.material.map = tex(t, c); sp.material.needsUpdate = true; }; return sp; };
   // ตุ้มทรงถังคว่ำ มีป้ายมวล
-  const weight = (parent, k = 1) => { const g = new Group(); parent.add(g); const m = solid(new CylinderGeometry(.13 * k, .105 * k, .2 * k, 4, 1), DARK, g); m.rotation.y = Math.PI / 4; const l = label(g, .105 * k, '#ffffff'); l.position.z = .1 * k; g.h = .1 * k; g.kg = m => l.text(`${m} kg`); return g; };
+  const weight = (parent, k = 1) => { const g = new Group(); parent.add(g); const m = solid(new CylinderGeometry(.13 * k, .105 * k, .2 * k, 4, 1), DARK, g); m.rotation.y = Math.PI / 4; const l = label(g, .105 * k, '#ffffff'); l.position.z = .1 * k; g.h = .1 * k; g.kg = m => { const t = `${m} kg`, z = .105 * k * (t.length > 4 ? .78 : 1); l.scale.set(z * 256 / 96, z, 1); l.text(t); }; return g; };
   const table = (id, x0, x1, y = 0) => { box(x1 - x0, .08, .8, WOOD, (x0 + x1) / 2, y - .04, 0, G[id]); };
 
   // ชุด 1
@@ -99,7 +99,7 @@ export function createScene(canvas) {
   const DRAW = {
     s1(p, s, S) {
       const x = S.st.q; b1.position.x = x; z = .14;
-      [-1, 1].forEach((d, i) => { const top = -.42 + d * x, hx = d * 1.08; w1[i].kg(i ? p.m2 : p.m1); w1[i].position.set(hx, top - w1[i].h, 0); w1[i].scale.setScalar(.8 + .12 * (i ? p.m2 : p.m1)); c1[i][0].link(v3(x + d * .18, .1), v3(d * 1.02, .1)); c1[i][1].link(v3(hx, .04), v3(hx, top)); pul[i].rotation.y = -x / .06; h1[i].visible = S.held; h1[i].position.x = d * .2; });
+      [-1, 1].forEach((d, i) => { const top = hang1(d, x), hx = d * 1.08; w1[i].kg(i ? p.m2 : p.m1); w1[i].position.set(hx, top - w1[i].h, 0); w1[i].scale.setScalar(.8 + .12 * (i ? p.m2 : p.m1)); c1[i][0].link(v3(x + d * .18, .1), v3(d * 1.02, .1)); c1[i][1].link(v3(hx, .04), v3(hx, top)); pul[i].rotation.y = -x / .06; h1[i].visible = S.held; h1[i].position.x = d * .2; });
       const mv = !S.held && s.a, k = .55 / 29.4;
       force(x - .18, .1, -1, 0, mv ? s.T1 : s.F1, k, 'b', 'F₁', { dx: -.4, dy: 1 }); force(x + .18, .1, 1, 0, mv ? s.T2 : s.F2, k, 'r', 'F₂', { dx: .4, dy: 1 });
     },

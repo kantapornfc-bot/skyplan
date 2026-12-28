@@ -39,6 +39,8 @@ const SOLVE = {
     return { W, Wb, T, Rx, Ry, Rh: Math.hypot(Rx, Ry), cw, ccw: T * L * sin(p.th), state: 'rest' };
   },
 };
+// ชุด 1: ระดับหูแขวนของตุ้ม (side -1 ซ้าย, 1 ขวา) กล่องเลื่อนไปทางใด ตุ้มข้างนั้นต้องลง
+export const hang1 = (side, q) => -0.42 - side * q;
 export const solve = (id, p) => SOLVE[id](p);
 
 const DT = 0.0005, REST = 1.2;

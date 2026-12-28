@@ -1,4 +1,4 @@
-import { solve, makeSim, G, RAD, slotX, LAD, BEAM7, LIMIT, BOX1, M5 } from './physics.js';
+import { solve, hang1, makeSim, G, RAD, slotX, LAD, BEAM7, LIMIT, BOX1, M5 } from './physics.js';
 import { SETS, ORDER, makeProblem, QUIZ } from './content.js';
 let n = 0, bad = 0;
 const eq = (name, a, b, tol = 0.005) => { n++; if (!(Math.abs(a - b) <= tol)) { bad++; console.log('คลาด', name, a, b); } };
@@ -33,6 +33,9 @@ for (const m of range('s2', 'm')) for (const mu of range('s2', 'mu')) {
 }
 for (const m1 of range('s1', 'm1')) for (const m2 of range('s1', 'm2')) for (const push of [false, true]) {
   const p = { m1, m2, push }, r = solve('s1', p), s = run('s1', p); eq('1ΣF', r.T2 - r.T1, BOX1 * r.a, 1e-9);
+  const top = 0.1, rope = d => Math.abs(d * 1.02 - s.st.q) + (top - hang1(d, s.st.q)); // เชือกไม่ยืด: ความยาวรวมคงที่
+  for (const d of [-1, 1]) eq('1เชือกยาวคงที่', rope(d), 1.02 + top - hang1(d, 0), 1e-9);
+  if (m1 !== m2) is('1ข้างหนักลง', hang1(m1 > m2 ? -1 : 1, s.st.q) < hang1(1, 0), true);
   is('1ผล', Math.sign(+s.st.q.toFixed(6)), { rest: 0, const: 1, left: -1, right: 1 }[r.state]); if (r.state === 'const') eq('1v คงตัว', s.st.v, .25, 1e-12);
 }
 for (const h of range('s5', 'h')) for (const b of range('s5', 'b')) for (const mu of range('s5', 'mu')) for (const F of [0, 3, 9.7, 20]) {
