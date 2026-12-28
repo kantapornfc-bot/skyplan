@@ -51,3 +51,4 @@ main{grid-area:m;background:var(--side);display:flex;flex-direction:column;paddi
 
 button.bad[aria-pressed=true]{background:#3a1c23;border-color:#ff6f82;color:#ffd5da}
 @media(max-width:480px){table{font-size:.86rem}th,td{padding:6px 4px}th{white-space:normal}}
+@media(min-width:1100px){table{font-size:.88rem}th,td{padding:6px 5px}}

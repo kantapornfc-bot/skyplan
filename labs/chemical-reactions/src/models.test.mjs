@@ -20,11 +20,13 @@ const C = { sample: 'egg', acid: 'hcl', form: 'piece' }; assert.equal(M.carbV({ 
 const R = (w, a, s, c = 'none') => M.rust({ water: w, air: a, salt: s, coat: c }, 7); assert.ok(R(1, 1, 1) > R(1, 1, 0) && R(1, 1, 0) > 30); for (const x of [R(0, 1, 0), R(1, 0, 0), R(1, 1, 1, 'paint'), R(1, 1, 1, 'zinc')]) assert.ok(x < 5);
 near(M.rainPH({ fac: 0, car: 0 }), 5.6, 1e-9); near(M.rainPH({ fac: 5, car: 10 }), 4.4, 1e-9); near(M.acidTimes(4.6), 10, 1e-9);
 assert.ok(M.bubbles({ light: 1, dist: 10 }) > M.bubbles({ light: 1, dist: 50 })); assert.equal(M.bubbles({ light: 0, dist: 10 }), 0); assert.ok(M.candle(1000) > M.candle(250));
+// สบู่: เกิดเฉพาะเมื่อมีเบส ร้อนขึ้นและคนแล้วเร็วขึ้น ไม่เกิน 100
+const Q = o => M.soap({ liq: 'base', oil: 'coco', temp: 50, stir: true, ...o }, 60); assert.equal(Q({ liq: 'water' }), 0); assert.equal(Q({ liq: 'vin' }), 0); assert.ok(Q({ temp: 70 }) > Q({}) && Q({}) > Q({ temp: 30 }) && Q({}) > Q({ stir: false }) && Q({ temp: 70 }) <= 100); near(Q({ temp: 40 }), 100 * (1 - Math.exp(-1.2)));
 // สมการทุกข้อดุลจริง เป็นเลขน้อยที่สุด และเลข 1 ล้วนไม่ดุล (ยกเว้น HCl + NaOH)
 EQS.forEach((e, i) => { assert.ok(M.balanced(e, e.a), 'eq ' + i); assert.ok(M.lowest(e.a)); near(M.mass(M.count(e.L, e.a)), M.mass(M.count(e.R, e.a.slice(e.L.length))), 1e-6); assert.equal(M.balanced(e, e.a.map(() => 1)), i === 3); });
 // ผลิตภัณฑ์ในสมการที่แสดงบนหน้าจอต้องดุล
 const chk = s => { const [l, r] = s.split('→').map(x => x.split('+').map(t => t.trim())); const cnt = L => { const o = {}; L.forEach(t => { const m = t.match(/^(\d*)(.*)$/), n = +m[1] || 1; const f = m[2].replace(/\(([A-Za-z]+)\)(\d+)/g, (_, g, k) => g.repeat(k)); const a = M.parse(f); for (const e in a) o[e] = (o[e] || 0) + a[e] * n; }); return JSON.stringify(Object.entries(o).sort()); }; assert.equal(cnt(l), cnt(r), s); };
 const all = src.match(/\b\d*[A-Z][A-Za-z0-9()]*(?: \+ \d*[A-Z][A-Za-z0-9()]*)* → \d*[A-Z][A-Za-z0-9()]*(?: \+ \d*[A-Z][A-Za-z0-9()]*)*/g); const ask = ['H2 + O2 → H2O', 'Al + O2 → Al2O3']; let n = 0; all.forEach(s => { if (!ask.includes(s)) { chk(s); n++; } });
 // เนื้อหา: ตัวเลือกไม่ซ้ำ มีเฉลยเดียว ทุกตัวเลือกมีคำอธิบาย
-assert.equal(STATIONS.length, 12); for (const s of STATIONS) { assert.ok(s.pre.a < s.pre.o.length); assert.equal(s.quiz.length, 3); assert.equal(new Set(s.quiz.map(q => q.a)).size, 3, s.id); for (const q of s.quiz) { assert.ok(q.a < 3 && q.o.length === 3 && q.o.every(x => x.length === 2 && x[1])); assert.equal(new Set(q.o.map(x => x[0])).size, 3); } }
+assert.equal(STATIONS.length, 13); for (const s of STATIONS) { assert.ok(s.pre.a < s.pre.o.length); assert.equal(s.quiz.length, 3); assert.equal(new Set(s.quiz.map(q => q.a)).size, 3, s.id); for (const q of s.quiz) { assert.ok(q.a < 3 && q.o.length === 3 && q.o.every(x => x.length === 2 && x[1])); assert.equal(new Set(q.o.map(x => x[0])).size, 3); } }
 console.log(`ผ่านทั้งหมด (ตรวจสมการบนหน้าจอ ${n} สมการ)`);

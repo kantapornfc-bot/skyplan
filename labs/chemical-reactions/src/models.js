@@ -35,6 +35,9 @@ const MODEL = {
     return (n > 0) === (start === 'acid') ? p : 14 - p;
   },
   veq10: conc => 100 / Math.round(conc * 10),
+  // สบู่: ร้อยละของไขมันที่ทำปฏิกิริยากับเบสใน t นาที และความสูงฟอง (cm) น้ำมันมะพร้าวให้ฟองมากกว่า
+  soap(p, t) { return p.liq !== 'base' ? 0 : 100 * (1 - Math.exp(-(p.oil === 'coco' ? .02 : .016) * 2 ** ((p.temp - 40) / 10) * (p.stir ? 1 : .2) * t)); },
+  foam: (p, pct) => .2 * (p.liq === 'base' ? 1 : .5) + pct / 100 * (p.oil === 'coco' ? 4.8 : 2.8),
   soot: air => Math.max(0, 1 - air / 70),            // 0 = ไม่มีเขม่า
   candle: ml => 2 + ml * .036,                        // วินาที
   rust(p, day) {

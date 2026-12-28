@@ -89,7 +89,7 @@ function drawGraph() {
   const line = (q, to, col, w, dash) => { g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash || []); g.beginPath(); const d = G.step || G.x / 120; for (let x = 0, i = 0; x <= to + 1e-6; x += d, i++) { const y = clamp(G.f(q, x), G.y0, G.y1); i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)); } g.stroke(); g.setLineDash([]); };
   const r = runs(); if (G.live) { line(p, S.v / 10, GC[0], 2.6); r.forEach(x => { if (G.same.every(k => x.p[k] === p[k])) { g.fillStyle = GC[1]; g.beginPath(); g.arc(X(x.v / 10), Y(x.ph), 4.5, 0, 7); g.fill(); } }); return; }
   const base = Math.max(0, r.length - 6); r.slice(-6).forEach((x, i) => { const col = GC[(base + i) % 6], e = clamp(G.f(x.p, G.x), G.y0, G.y1); line(x.p, G.x, col, 2, i % 2 ? [6, 4] : null); g.fillStyle = col; g.textAlign = 'center'; g.font = '700 13px Sarabun,sans-serif'; const lx = G.x * (.55 + .07 * i); g.fillText(base + i + 1, X(lx), Y(clamp(G.f(x.p, lx), G.y0, G.y1)) - 9); });
-  if (S.on) line(p, G.x * prog(S, st.dur), '#ffffff', 2.6);
+  if (S.on) line(p, G.x * (G.t ? G.t(S) : prog(S, st.dur)), '#ffffff', 2.6);
 }
 function setStep(i) { if (!open(i)) return; step = i; renderPanel(); $('#panel').scrollTop = 0; }
 function show() {
